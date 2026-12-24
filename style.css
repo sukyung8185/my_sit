@@ -155,7 +155,8 @@ fieldset {
   font-weight: bold;
 }
 
-#message:empty {
+#message:empty,
+#list-message:empty {
   display: none;
 }
 
@@ -184,6 +185,14 @@ button:active {
   color: var(--card);
 }
 
+/* 저장하는 동안: 단추를 잠시 쉬게 합니다 */
+button:disabled {
+  background: var(--line);
+  color: var(--text);
+  box-shadow: none;
+  cursor: default;
+}
+
 /* 키보드로 골랐을 때: 바깥쪽에 초록 테두리 */
 input:focus-visible,
 textarea:focus-visible,
@@ -193,6 +202,11 @@ button:focus-visible {
 }
 
 /* 점검 목록 */
+#list-message {
+  margin: 0 0 12px;
+  font-weight: bold;
+}
+
 #empty {
   margin: 0;
   color: var(--sub);
