@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>설비 점검 기록</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
+  <style>
+/* 색: 김 · 찹쌀 · 고추. 빨강은 '이상'에만 쓴다 */
+:root { --deep: #07120d; --gim: #12281d; --rice: #f3f1e9; --soft: #a9b8ae; --chili: #d8391f; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; font-family: "Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif; font-size: 17px; line-height: 1.55; letter-spacing: -.01em; color: var(--rice); background: var(--deep); -webkit-font-smoothing: antialiased; }
+
+.night { position: fixed; inset: 0; background: radial-gradient(ellipse 62% 78% at 68% 46%, #2b4a38 0, #15291f 45%, var(--deep) 100%); }
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+main { position: relative; }
+
+/* 첫 화면: 글자는 왼쪽 아래, 부각이 주인공 */
+header { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; min-height: 100vh; min-height: 100svh; padding: 0 56px 56px; }
+h1 { margin: 0; font-size: clamp(56px, 8vw, 132px); font-weight: 600; line-height: 1.02; letter-spacing: -.055em; word-break: keep-all; max-width: 5em; }
+header p { margin: 24px 0 32px; max-width: 24em; color: var(--soft); word-break: keep-all; }
+header a { padding: 14px 26px; font-weight: 600; color: var(--deep); text-decoration: none; background: var(--rice); border-radius: 99px; transition: background .2s; }
+header a:hover { background: #fff; }
+
+/* 입력 화면 */
+.write { display: flex; flex-direction: column; justify-content: center; width: 46%; min-height: 100vh; padding: 72px 0 72px 56px; }
+form { display: grid; gap: 26px; }
+label { font-size: 15px; color: var(--soft); }
+input, select { display: block; width: 100%; height: 50px; padding: 0; font: inherit; font-size: 24px; letter-spacing: -.02em; color: var(--rice); color-scheme: dark; background: transparent; border: 0; border-bottom: 1px solid #4d6457; border-radius: 0; transition: border-color .2s; }
+input:hover, select:hover { border-color: var(--soft); }
+input:focus, select:focus { outline: 0; border-color: var(--rice); box-shadow: 0 1px 0 var(--rice); }
+select option { color: #111; background: #fff; }
+::placeholder { color: #83968a; opacity: 1; }
+button { justify-self: start; margin-top: 10px; padding: 15px 44px; font: inherit; font-size: 18px; font-weight: 600; color: var(--deep); background: var(--rice); border: 0; border-radius: 99px; cursor: pointer; transition: background .2s; }
+button:hover { background: #fff; }
+button:disabled { opacity: .5; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--rice); outline-offset: 4px; }
+#message { min-height: 26px; margin: 20px 0 0; color: var(--soft); }
+
+/* 목록: 밝은 종이 위의 장부 */
+section { position: relative; min-height: 100vh; padding: 112px 56px 128px; color: var(--gim); background: var(--rice); }
+h2 { margin: 0 0 56px; font-size: clamp(40px, 5vw, 76px); font-weight: 600; line-height: 1.05; letter-spacing: -.05em; }
+#empty { margin: 0; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { display: grid; grid-template-columns: 150px 1.2fr 1.4fr 72px; align-items: center; gap: 4px 32px; padding: 26px 0; border-top: 1px solid #cfd2c8; }
+li:last-child { border-bottom: 1px solid #cfd2c8; }
+li span { min-width: 0; overflow-wrap: anywhere; }
+li span:nth-child(1) { color: #63736a; font-variant-numeric: tabular-nums; }
+li span:nth-child(2) { font-size: 28px; font-weight: 600; line-height: 1.25; letter-spacing: -.03em; }
+li span:nth-child(3) { order: 4; justify-self: end; }
+li span:nth-child(4) { color: #41534a; }
+.bad span:nth-child(3) { padding: 5px 14px; font-weight: 600; color: #fff; background: var(--chili); border-radius: 99px; }
+
+/* 휴대폰 */
+@media (max-width: 760px) {
+  header { padding: 0 22px 28px; }
+  h1 { font-size: 17vw; max-width: none; }
+  header p { margin: 16px 0 22px; }
+  .write { width: 100%; justify-content: flex-start; padding: 42vh 22px 48px; }
+  form { gap: 18px; }
+  input, select { font-size: 21px; }
+  button { justify-self: stretch; }
+  section { padding: 72px 22px 88px; }
+  h2 { margin-bottom: 32px; }
+  li { grid-template-columns: 1fr auto; padding: 20px 0; }
+  li span:nth-child(1) { order: 4; font-size: 15px; justify-self: end; }
+  li span:nth-child(2) { font-size: 23px; }
+  li span:nth-child(3) { order: 2; }
+  li span:nth-child(4) { order: 3; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+</style>
+</head>
+<body>
+  <div class="night"></div>
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <main>
+    <!-- 제목 -->
+    <header>
+      <h1>설비 점검 기록</h1>
+      <p>생산팀이 설비를 점검하고 남기는 기록입니다. (연습용 가상 데이터)</p>
+      <a href="#write">점검 등록하기</a>
+    </header>
+
+    <!-- 입력 칸 -->
+    <div class="write" id="write">
+    <form id="checkForm">
+      <label>점검 날짜 <input type="date" id="checkDate" required></label>
+      <label>설비 이름 <input type="text" id="machine" maxlength="30" placeholder="예: 유탕기 1호" required></label>
+      <label>상태
+        <select id="status">
+          <option>정상</option>
+          <option>이상</option>
+        </select>
+      </label>
+      <label>메모 <input type="text" id="memo" maxlength="200" placeholder="예: 소음 없음"></label>
+      <button type="submit">등록</button>
+    </form>
+    <p id="message" role="status"></p>
+    </div>
+
+    <!-- 등록한 점검 목록 -->
+    <section>
+      <h2>점검 목록</h2>
+      <ul id="list"></ul>
+      <p id="empty">불러오는 중…</p>
+    </section>
+  </main>
+  <!-- 견본: 저장하지 않고 화면에만 보여 준다 -->
+  <script>
+  const list = document.getElementById('list');
+  function add(cells) {
+    const li = document.createElement('li');
+    for (const c of cells) { const s = document.createElement('span'); s.textContent = c; li.append(s); }
+    if (cells[2] === '이상') li.classList.add('bad');
+    list.prepend(li);
+  }
+  document.getElementById('empty').hidden = true;
+  [['2026-12-29','건조기 2호','정상',''],['2026-12-29','금속검출기','이상','경고음이 늦게 울림'],['2026-12-30','유탕기 2호','정상','기름 교체함'],['2026-12-30','건조기 1호','정상','온도 표시 정상'],['2026-12-31','포장기 2호','이상','벨트가 느슨함'],['2026-12-31','유탕기 1호','정상','소음 없음']].forEach(add);
+  const v = id => document.getElementById(id);
+  v('checkDate').value = '2026-12-31';
+  v('checkForm').addEventListener('submit', e => {
+    e.preventDefault();
+    add([v('checkDate').value, v('machine').value.trim(), v('status').value, v('memo').value.trim()]);
+    v('message').textContent = '견본이라 저장되지 않습니다. 화면에만 추가했습니다';
+    v('machine').value = ''; v('memo').value = '';
+  });
+  </script>
+  <script>
+// 첫 화면의 3D 김부각. 저장 기능(app.js)과는 상관없는 장식입니다.
+(async () => {
+  const canvas = document.getElementById('scene');
+  let T, renderer;
+  try {
+    T = await import('https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js');
+    renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  } catch (e) { return; } // 3D가 안 되는 컴퓨터에서는 글자만 보인다
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+
+  const scene = new T.Scene();
+  const camera = new T.PerspectiveCamera(26, 1, 0.1, 60);
+  camera.position.z = 13;
+
+  // 사진 스튜디오처럼 어두운 방에 부드러운 조명 판 세 개
+  const room = new T.Scene();
+  room.background = new T.Color('#050a08');
+  const panel = (color, power, x, y, z, w, h) => {
+    const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(color).multiplyScalar(power), side: T.DoubleSide }));
+    m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m);
+  };
+  panel('#fff3dc', 7, -4, 7, 2, 6, 3);
+  panel('#ffd9a0', 9, 8, 1, -4, 2, 8);
+  panel('#bfe0d0', 2, -8, -2, 2, 3, 6);
+  scene.environment = new T.PMREMGenerator(renderer).fromScene(room, 0.05).texture;
+
+  const key = new T.DirectionalLight('#fff1d8', 3.4);
+  key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0006; key.shadow.normalBias = 0.012; key.shadow.radius = 5;
+  Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 20 });
+  const rim = new T.DirectionalLight('#ffc983', 3); rim.position.set(6, 2, -6);
+  scene.add(key, key.target, rim);
+
+  // 매번 같은 모양이 나오는 난수
+  const rng = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+
+  // 김의 결: 가는 섬유가 엉킨 무늬
+  function fiberTexture() {
+    const c = document.createElement('canvas'); c.width = c.height = 1024;
+    const g = c.getContext('2d'), r = rng(5);
+    g.fillStyle = '#777'; g.fillRect(0, 0, 1024, 1024);
+    for (let i = 0; i < 5200; i++) {
+      const x = r() * 1024, y = r() * 1024, a = r() * 6.28, l = 8 + r() * 46, v = r() > 0.5 ? 255 : 0;
+      g.strokeStyle = `rgba(${v},${v},${v},${0.05 + r() * 0.16})`; g.lineWidth = 0.6 + r() * 2.2;
+      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l, y + Math.sin(a) * l, x + Math.cos(a + 0.7) * l * 1.6, y + Math.sin(a + 0.7) * l * 1.6); g.stroke();
+    }
+    return new T.CanvasTexture(c);
+  }
+  const fiber = fiberTexture();
+  const gimMat = new T.MeshPhysicalMaterial({ color: '#1f4229', roughness: 0.42, bumpMap: fiber, bumpScale: 2.2, roughnessMap: fiber, clearcoat: 0.55, clearcoatRoughness: 0.35, side: T.DoubleSide });
+  const riceMat = new T.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.46, clearcoat: 0.5, clearcoatRoughness: 0.3, sheen: 0.4, sheenColor: '#ffe2b0' });
+
+  // 튀겨져 부푼 찹쌀 한 알
+  function grainShape(seed) {
+    const r = rng(seed), g = new T.IcosahedronGeometry(1, 5), p = g.attributes.position, k = [r() * 9, r() * 9, r() * 9];
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const n = 1 + 0.13 * Math.sin(x * 2.6 + k[0]) * Math.cos(y * 3 + k[1]) + 0.07 * Math.sin(z * 5 + x * 4 + k[2]);
+      p.setXYZ(i, x * n, y * n, z * n);
+    }
+    // 이음매가 보이지 않게 위치로 법선을 다시 만든다
+    g.computeVertexNormals();
+    const nn = g.attributes.normal, map = new Map();
+    for (let i = 0; i < p.count; i++) { const id = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => v.toFixed(3)).join(); const a = map.get(id) || [0, 0, 0]; a[0] += nn.getX(i); a[1] += nn.getY(i); a[2] += nn.getZ(i); map.set(id, a); }
+    for (let i = 0; i < p.count; i++) { const a = map.get([p.getX(i), p.getY(i), p.getZ(i)].map((v) => v.toFixed(3)).join()); const l = Math.hypot(...a) || 1; nn.setXYZ(i, a[0] / l, a[1] / l, a[2] / l); }
+    return g;
+  }
+  const shapes = [grainShape(3), grainShape(17), grainShape(41)];
+
+  function makeBugak(seed, w, h, amount) {
+    const r = rng(seed), group = new T.Group(), a = r() * 6, b = r() * 6, o = new T.Object3D(), c = new T.Color();
+    // 튀기면서 말리고 휜 모양
+    const bend = (x, y) => 0.3 * Math.sin(x * 1.15 + a) + 0.2 * Math.cos(y * 1.35 + b) + 0.1 * Math.sin(x * 2.7 - y * 2.2 + a) + 0.045 * Math.sin(x * 6 + b) * Math.cos(y * 5.4 + a) + 0.05 * (x * x * 0.5 - y * y * 0.4);
+    const edge = (t, k) => 0.035 * Math.sin(t * 2.3 + k) + 0.014 * Math.sin(t * 6.1 + k * 2) + 0.005 * Math.sin(t * 15 + k * 3);
+    const geo = new T.PlaneGeometry(w, h, 260, Math.round(260 * h / w)), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const u = p.getX(i) / (w / 2), v = p.getY(i) / (h / 2);
+      const x = (w / 2) * u * (1 + edge(v * h, a + Math.sign(u)) * Math.abs(u)), y = (h / 2) * v * (1 + edge(u * w, b + Math.sign(v)) * Math.abs(v));
+      p.setXYZ(i, x, y, bend(x, y));
+    }
+    geo.computeVertexNormals();
+    const sheet = new T.Mesh(geo, gimMat); sheet.castShadow = sheet.receiveShadow = true; group.add(sheet);
+
+    // 찹쌀: 군데군데 뭉쳐서 붙는다
+    const spots = Array.from({ length: Math.round(w * h * 1.5) }, () => [(r() - 0.5) * w, (r() - 0.5) * h, 0.25 + r() * 0.45]);
+    const per = Math.round(amount / 3), normal = new T.Vector3(), up = new T.Vector3(0, 0, 1);
+    const white = new T.Color('#f6e3bb'), gold = new T.Color('#b9742a');
+    for (const shape of shapes) {
+      const m = new T.InstancedMesh(shape, riceMat, per);
+      for (let i = 0; i < per; i++) {
+        let x, y;
+        if (r() < 0.62) { const s = spots[Math.floor(r() * spots.length)], d = Math.sqrt(-2 * Math.log(r() + 1e-6)) * s[2] * 0.6, t = r() * 6.28; x = s[0] + Math.cos(t) * d; y = s[1] + Math.sin(t) * d; }
+        else { x = (r() - 0.5) * w; y = (r() - 0.5) * h; }
+        x = Math.max(-w * 0.475, Math.min(w * 0.475, x)); y = Math.max(-h * 0.475, Math.min(h * 0.475, y));
+        const side = r() > 0.32 ? 1 : -1, s = 0.022 + r() ** 2.4 * 0.062, e = 0.01;
+        normal.set(bend(x - e, y) - bend(x + e, y), bend(x, y - e) - bend(x, y + e), 2 * e).normalize().multiplyScalar(side);
+        o.position.set(x, y, bend(x, y)).addScaledVector(normal, s * 0.45);
+        o.quaternion.setFromUnitVectors(up, normal); o.rotateZ(r() * 6.28);
+        o.scale.set(s * (1.35 + r() * 0.6), s * (0.85 + r() * 0.3), s * (0.75 + r() * 0.3));
+        o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.copy(white).lerp(gold, r() ** 1.7 * 0.8));
+      }
+      m.castShadow = m.receiveShadow = true; m.frustumCulled = false; group.add(m);
+    }
+    return group;
+  }
+
+  const main = makeBugak(29, 4.1, 3.3, 1250); scene.add(main);
+  const wideNow = innerWidth > innerHeight;
+  const bits = [[71, -1.2, 2.5, -4.5, 0.32], [113, 5.0, -2.5, 1.2, 0.26], [57, 0.4, -2.5, -2, 0.2]].map(([seed, x, y, z, s]) => {
+    const g = makeBugak(seed, 2.6, 2.2, 330); g.scale.setScalar(s); g.position.set(x, y, z); g.userData = { x, y, k: seed % 7 }; g.visible = wideNow; scene.add(g); return g;
+  });
+
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const mouse = { x: 0, y: 0 }, now = { x: 0, y: 0, scroll: 0, spin: 0 };
+  let spin = 0, wide = true, start = 0;
+
+  function draw(ms) {
+    if (!start) start = ms;
+    const t = ms / 1000, k = still ? 1 : 0.055, intro = still ? 1 : 1 - (1 - Math.min(1, (ms - start) / 2200)) ** 3;
+    const goal = Math.min(1, scrollY / innerHeight);
+    now.x += (mouse.x - now.x) * k; now.y += (mouse.y - now.y) * k;
+    now.scroll += (goal - now.scroll) * (still ? 1 : 0.075); now.spin += (spin - now.spin) * (still ? 1 : 0.04);
+    const s = now.scroll, close = Math.sin(s * Math.PI); // 스크롤 중간에 가까이 다가간다
+    // 마우스를 따라 조명이 움직인다
+    key.position.set(-3.4 + now.x * 7, 5 - now.y * 5, 6);
+    renderer.toneMappingExposure = 0.12 + intro * 1.05;
+    main.position.set(wide ? 1.75 + s * 0.35 : 0.25, (wide ? 0.25 : 0.95) + (still ? 0 : Math.sin(t * 0.55) * 0.06) - (1 - intro) * 0.5 + (wide ? 0 : s * 0.75), close * 4.2);
+    main.scale.setScalar(wide ? 1.08 - s * 0.3 : 0.62 - s * 0.24);
+    main.rotation.set(-0.5 + now.y * 0.25 + s * 0.35, -0.42 + now.x * 0.35 + (still ? 0 : Math.sin(t * 0.3) * 0.12) + s * Math.PI * 2 + now.spin + (1 - intro) * -0.8, 0.3 - s * 0.2);
+    bits.forEach((g, i) => {
+      const u = g.userData; g.visible = wide;
+      g.position.x = u.x - now.x * (0.4 + i * 0.35); g.position.y = u.y + (still ? 0 : Math.sin(t * 0.5 + u.k) * 0.12) + s * (3 + i * 1.5);
+      g.rotation.set((still ? 0 : t * 0.14) + u.k, (still ? 0 : t * 0.18) + u.k * 2 + s * 2, u.k);
+    });
+    renderer.render(scene, camera);
+  }
+  function resize() {
+    renderer.setSize(innerWidth, innerHeight, false);
+    camera.aspect = innerWidth / innerHeight; wide = camera.aspect > 1; camera.updateProjectionMatrix();
+    if (still) draw(0);
+  }
+  addEventListener('resize', resize);
+  addEventListener('pointermove', (e) => { mouse.x = e.clientX / innerWidth - 0.5; mouse.y = e.clientY / innerHeight - 0.5; });
+  if (still) addEventListener('scroll', () => draw(0));
+
+  // 저장되면 한 바퀴 돈다
+  const message = document.getElementById('message');
+  new MutationObserver(() => { if (message.textContent) spin += Math.PI * 2; }).observe(message, { childList: true });
+
+  resize();
+  if (!still) renderer.setAnimationLoop((ms) => { if (scrollY < innerHeight * 2.1) draw(ms); });
+  document.documentElement.dataset.ready = '1';
+})();
+  </script>
+</body>
+</html>
