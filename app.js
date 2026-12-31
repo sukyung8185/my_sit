@@ -85,8 +85,10 @@ async function loadList() {
   loadNumber += 1;
   const myNumber = loadNumber;
 
+  // 주소와 키가 없으면 목록에는 안내를 띄우지 않고 콘솔에만 남깁니다
+  // (화면 안내는 [등록]을 눌렀을 때 단추 위에 나옵니다)
   if (!hasKeys()) {
-    listMessage.textContent = NO_KEY_TEXT;
+    console.warn(NO_KEY_TEXT);
     return;
   }
 
